@@ -10,7 +10,7 @@ The tool is written in the [D Programming Language](https://dlang.org/).
 
 You can download a compiled Windows executable from my website, [here](https://files.cy.md/dhcptest/).
 
-The latest development build for Windows can be downloaded from [GitHub Actions](https://github.com/CyberShadow/dhcptest/actions/workflows/test.yml?query=branch%3Amaster).
+The latest development build for Windows can be downloaded from the [`latest` release](https://github.com/CyberShadow/dhcptest/releases/tag/latest) ([32-bit](https://github.com/CyberShadow/dhcptest/releases/download/latest/dhcptest-win32.exe), [64-bit](https://github.com/CyberShadow/dhcptest/releases/download/latest/dhcptest-win64.exe)).
 
 ## Building
 

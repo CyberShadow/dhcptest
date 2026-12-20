@@ -4,7 +4,14 @@ jobs:
   test:
     strategy:
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        include:
+          - os: ubuntu-24.04
+          - os: windows-2025
+            arch: x86_mscoff
+            suffix: win32
+          - os: windows-2025
+            arch: x86_64
+            suffix: win64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -13,10 +20,61 @@ jobs:
         with:
           compiler: dmd-2.100.0
       - name: Build
+        if: ${{ matrix.os == 'ubuntu-24.04' }}
         run: dub build
+      - name: Build (Windows release)
+        if: ${{ matrix.os == 'windows-2025' }}
+        run: dub build -b release --arch=${{ matrix.arch }}
       - name: Upload binary
         if: ${{ matrix.os == 'windows-2025' }}
         uses: actions/upload-artifact@v5
         with:
-          name: dhcptest-${{ matrix.os }}
+          name: dhcptest-${{ matrix.suffix }}
           path: dhcptest.exe
+
+  publish:
+    needs: test
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'CyberShadow/dhcptest' &&
+      (github.ref == 'refs/heads/master' ||
+       (startsWith(github.ref, 'refs/tags/') && github.ref_name != 'latest'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download binaries
+        uses: actions/download-artifact@v5
+        with:
+          pattern: dhcptest-win*
+          path: artifacts
+      - name: Publish rolling prerelease
+        if: ${{ github.ref == 'refs/heads/master' }}
+        run: |
+          git tag -f latest "$GITHUB_SHA"
+          git push -f origin latest
+          gh release view latest ||
+            gh release create latest \
+              --prerelease --latest=false \
+              --title "Latest development build" \
+              --notes "Automatically rebuilt from the master branch on every push."
+          for arch in win32 win64; do
+            cp "artifacts/dhcptest-$arch/dhcptest.exe" "dhcptest-$arch.exe"
+          done
+          gh release upload latest --clobber dhcptest-win32.exe dhcptest-win64.exe
+      - name: Publish versioned release
+        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          gh release view "$tag" ||
+            gh release create "$tag" --draft --title "$tag" --notes ""
+          for arch in win32 win64; do
+            cp "artifacts/dhcptest-$arch/dhcptest.exe" "dhcptest-$tag-$arch.exe"
+          done
+          gh release upload "$tag" --clobber "dhcptest-$tag-win32.exe" "dhcptest-$tag-win64.exe"
